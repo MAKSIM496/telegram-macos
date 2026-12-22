@@ -1,0 +1,28 @@
+name: Isolate Loom selection and UI tests
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'MAKSIM496/telegram-macos' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: MAKSIM496/Loom
+          ref: codex/check-selection-with-metal
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Test membership on the patched engine
+        run: |
+          git rev-parse HEAD
+          swift test --filter KernelTests
+      - name: Restore baseline except the Metal availability fix
+        run: |
+          git restore --source HEAD~2 Sources/LoomCore/Expr.swift Tests/LoomTests/KernelTests.swift
+          git diff --stat HEAD~2
+          swift test --filter CodeFieldTests/testAClickOnACellFocusesItAndAClickBetweenCellsDoesNot
+      - name: Test font design on baseline
+        if: failure() || success()
+        run: swift test --filter FontDesignTests/testRoundedFontsMatchTheLegacyFontDesign
