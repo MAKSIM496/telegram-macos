@@ -17,6 +17,10 @@ on:
         required: true
         default: upstream/loom
         type: string
+      engine:
+        description: Run Loom engine tests from MAKSIM496/Loom using the source branch or SHA
+        type: boolean
+        default: false
       package:
         description: Swift package under packages
         required: true
@@ -38,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: ${{ inputs.source == 'upstream/loom' && 'TelegramMessenger/telegram-macos' || github.repository }}
+          repository: ${{ inputs.engine && 'MAKSIM496/Loom' || inputs.source == 'upstream/loom' && 'TelegramMessenger/telegram-macos' || github.repository }}
           ref: ${{ inputs.source == 'upstream/loom' && 'loom' || inputs.source }}
           persist-credentials: false
       - name: Show revision and build environment
@@ -49,14 +53,18 @@ jobs:
           xcodebuild -version
           swift --version
           python3 --version
+      - name: Test Loom engine
+        if: inputs.engine
+        run: swift test
       - name: Test Swift package
+        if: ${{ !inputs.engine }}
         env:
           PACKAGE: ${{ inputs.package }}
         run: |
           [[ "$PACKAGE" =~ ^[a-zA-Z0-9_-]+$ && -f "packages/$PACKAGE/Package.swift" ]] || exit 1
           swift test --package-path "packages/$PACKAGE"
       - name: Test repository tools
-        if: ${{ !cancelled() && inputs.tools }}
+        if: ${{ !cancelled() && !inputs.engine && inputs.tools }}
         run: |
           python3 -B tools/tests/test_tgcheck.py
           python3 -B tools/tests/test_agent_tools.py PrecommitTests
