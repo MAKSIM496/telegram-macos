@@ -22,6 +22,10 @@ on:
         description: Run Loom engine tests from MAKSIM496/Loom using the source branch or SHA
         type: boolean
         default: false
+      filter:
+        description: Optional Swift test filter for the Loom engine
+        type: string
+        required: false
       package:
         description: Swift package under packages
         required: true
@@ -56,7 +60,14 @@ jobs:
           python3 --version
       - name: Test Loom engine
         if: inputs.engine
-        run: swift test
+        env:
+          TEST_FILTER: ${{ inputs.filter }}
+        run: |
+          if [[ -n "$TEST_FILTER" ]]; then
+            swift test --filter "$TEST_FILTER"
+          else
+            swift test
+          fi
       - name: Test Swift package
         if: ${{ !inputs.engine }}
         env:
