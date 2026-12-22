@@ -1,8 +1,17 @@
 name: macOS checks
-run-name: macOS checks for ${{ inputs.source }}
+run-name: ${{ inputs.image }} checks for ${{ inputs.source }}
 on:
   workflow_dispatch:
     inputs:
+      image:
+        description: Standard macOS runner
+        type: choice
+        required: true
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
+          - xcode-27
       source:
         description: Use upstream/loom for the current Telegram branch or enter a branch or commit in this fork
         required: true
@@ -24,7 +33,7 @@ permissions:
 jobs:
   test:
     if: github.repository == 'MAKSIM496/telegram-macos' && github.event.repository.private == false
-    runs-on: xcode-27
+    runs-on: ${{ inputs.image == 'xcode-27' && 'xcode-27' || inputs.image == 'macos-15' && 'macos-15' || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
