@@ -59,6 +59,7 @@ jobs:
         if: ${{ !cancelled() && inputs.tools }}
         run: |
           python3 -B tools/tests/test_tgcheck.py
+          python3 -B tools/tests/test_agent_tools.py PrecommitTests
           python3 -B tools/tests/test_lint_deps.py
           python3 -B tools/tests/test_lint_swift_size.py
           python3 -B -m unittest discover -s tools/tests -p 'test*markdown*.py'
