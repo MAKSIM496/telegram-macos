@@ -1,0 +1,54 @@
+name: macOS checks
+run-name: macOS checks for ${{ inputs.source }}
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Branch or commit in this fork
+        required: true
+        default: loom
+        type: string
+      package:
+        description: Swift package under packages
+        required: true
+        default: PlatformServices
+        type: string
+      tools:
+        description: Run Python tool tests
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.repository == 'MAKSIM496/telegram-macos' && github.event.repository.private == false
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source }}
+          persist-credentials: false
+      - name: Show revision and build environment
+        run: |
+          git rev-parse HEAD
+          sw_vers
+          uname -m
+          xcodebuild -version
+          swift --version
+          python3 --version
+      - name: Test Swift package
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          [[ "$PACKAGE" =~ ^[a-zA-Z0-9_-]+$ && -f "packages/$PACKAGE/Package.swift" ]] || exit 1
+          swift test --package-path "packages/$PACKAGE"
+      - name: Test repository tools
+        if: ${{ !cancelled() && inputs.tools }}
+        run: |
+          python3 -B tools/tests/test_tgcheck.py
+          python3 -B tools/tests/test_lint_deps.py
+          python3 -B tools/tests/test_lint_swift_size.py
+          python3 -B -m unittest discover -s tools/tests -p 'test*markdown*.py'
