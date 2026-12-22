@@ -1,0 +1,65 @@
+name: Loom selection comparison
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'MAKSIM496/telegram-macos' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    container: swift:6.3-noble
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: MAKSIM496/Loom
+          ref: 57332ec89593a319b4cc39dcbd45b89d76edf802
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Compare release VM evaluations
+        shell: bash
+        run: |
+          set -eu
+          swift --version
+          git config --global --add safe.directory "$PWD"
+          cat >/tmp/selection.swift <<'SWIFT'
+          import Foundation
+          import LoomCore
+          let expr = Expr(code: [.slot(0), .slot(1), .call(.contains, 2)])
+          for mode in ["chat","media","strings","mixed"] {
+              var inputs = [[Value]]()
+              for n in 0..<(mode == "chat" ? 27 : 30) {
+                  let ids = (0..<n).map { mode == "chat" ? 800 - $0 : 3 * $0 + 1 }
+                  let items: [Value] = ids.map { mode == "strings" ? .string(String($0)) : mode == "mixed" ? .double(Double($0)) : .int($0) }
+                  for i in 0..<40 {
+                      inputs.append([.list(items), mode == "strings" ? .string(String(i)) : .int(mode == "chat" ? 800 - i : i)])
+                  }
+              }
+              var samples = [Double]()
+              var count = 0
+              for _ in 0..<12 {
+                  let start = DispatchTime.now().uptimeNanoseconds
+                  for _ in 0..<80 {
+                      for slots in inputs {
+                          if case .bool(true) = VM.eval(expr, slots: slots, locals: [], env: nil) { count += 1 }
+                      }
+                  }
+                  samples.append(Double(DispatchTime.now().uptimeNanoseconds - start) / Double(inputs.count * 80))
+              }
+              print(mode, count, samples.dropFirst(2).sorted()[5])
+          }
+          SWIFT
+          for rev in HEAD^ HEAD; do
+            git show "$rev:Sources/LoomCore/Expr.swift" > Sources/LoomCore/Expr.swift
+            swift build -c release --target LoomCore -j 3
+            swiftc -O -I .build/release/Modules /tmp/selection.swift .build/release/*.build/*.o -o "/tmp/bench-$rev"
+          done
+          for rev in HEAD^ HEAD HEAD HEAD^; do
+            echo "Results $rev"
+            "/tmp/bench-$rev"
+          done
+      - name: Run Loom tests
+        if: always()
+        run: |
+          git restore Sources/LoomCore/Expr.swift
+          swift test -j 3 > /tmp/loom-tests.log 2>&1 || { grep -m20 'error:' /tmp/loom-tests.log || true; tail -20 /tmp/loom-tests.log; exit 1; }
+          tail -10 /tmp/loom-tests.log
