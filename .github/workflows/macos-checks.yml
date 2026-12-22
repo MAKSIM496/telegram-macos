@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: Branch or commit in this fork
+        description: Use upstream/loom for the current Telegram branch or enter a branch or commit in this fork
         required: true
-        default: loom
+        default: upstream/loom
         type: string
       package:
         description: Swift package under packages
@@ -29,7 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.source }}
+          repository: ${{ inputs.source == 'upstream/loom' && 'TelegramMessenger/telegram-macos' || github.repository }}
+          ref: ${{ inputs.source == 'upstream/loom' && 'loom' || inputs.source }}
           persist-credentials: false
       - name: Show revision and build environment
         run: |
